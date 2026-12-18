@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+from .layers import LayerNorm, FeedForward
 
 
 class CausalAttention(nn.Module):
@@ -31,7 +32,7 @@ class CausalAttention(nn.Module):
         vals = vals.view(b, context_len, self.n_heads, self.h_dim).transpose(1, 2)
 
         attention_scores = queries @ keys.transpose(2, 3)
-        attention_scores.masked_fill(
+        attention_scores.masked_fill_(
             self.mask.bool()[:context_len, :context_len], -torch.inf
         )
         attention_weights = torch.softmax(
@@ -43,7 +44,29 @@ class CausalAttention(nn.Module):
         return self.projection(context)
 
 
-def unit_test():
+class TransformerBlock(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        self.attention = CausalAttention(cfg)
+        self.dropout = nn.Dropout(cfg["dropout"])
+        self.ln1 = LayerNorm(cfg["emb_dim"])
+        self.ln2 = LayerNorm(cfg["emb_dim"])
+        self.ff = FeedForward(cfg["emb_dim"])
+
+    def forward(self, x):
+        shortcut = x
+        x = self.ln1(x)
+        x = self.attention(x)
+        x = self.dropout(x)
+        x += shortcut
+        shortcut = x
+        x = self.ln2(x)
+        x = self.ff(x)
+        x = self.dropout(x)
+        x += shortcut
+        return x
+
+def causal_unit_test():
     from configs.attention import GPT_CONFIG_124M
 
     torch.manual_seed(123)
@@ -52,5 +75,9 @@ def unit_test():
     outputs = causal_attention(inputs)
     assert (inputs.shape == outputs.shape), "Causal Attention has issues"
 
+def transformer_block_unit_test():
+    # todo: write the unit test
+    ...
+
 if __name__ == '__main__':
-    unit_test()
+    causal_unit_test()
