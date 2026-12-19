@@ -20,7 +20,7 @@ class VerdictDatasetV1(Dataset):
 
 
 def create_dataloader(text, batch_size=8, max_length=256,
-                        stride=128, shuffle=True, drop_last=True, num_workers=0):
+                        stride=128, shuffle=True, drop_last=False, num_workers=0):
     dataset = VerdictDatasetV1(text, tiktoken.get_encoding("gpt2"), max_length, stride)
     return DataLoader(
         dataset,
@@ -48,8 +48,12 @@ if __name__ == '__main__':
     from utils.data import load_text
     text_path = "/home/rv/PycharmProjects/theVerdict/data/the-verdict.txt"
     input_text = load_text(text_path)
-
-    dataloader = create_dataloader(input_text)
+    dataloader = create_dataloader(
+        text=input_text,
+        batch_size=4,
+        max_length=256,
+        stride=256,
+    )
     input_ids = next(iter(dataloader))[1]
     input_embeddings = get_embeddings(input_ids)
     print(input_embeddings.shape)
